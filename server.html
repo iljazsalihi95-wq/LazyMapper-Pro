@@ -52,7 +52,9 @@ function openPreview(url,name){
  const nativeHls=video.canPlayType('application/vnd.apple.mpegurl');
  function play(){
   video.play().catch(error=>{
-   if(error.name==='NotAllowedError'&&lastPreview?.url===url)status.textContent='Shtyp Play për të nisur videon.';
+   if(lastPreview?.url!==url)return;
+   if(error.name==='NotAllowedError')status.textContent='Shtyp Play për të nisur videon.';
+   else if(error.name!=='AbortError')status.textContent='Player nuk mund ta luajë këtë format; provo player-in Android.';
   });
  }
  if(hls&&!nativeHls){
