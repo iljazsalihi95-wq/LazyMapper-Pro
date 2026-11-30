@@ -55,3 +55,10 @@ for(const [upstream,status] of [
  assert.equal(response.status,status);
 }
 console.log('Gateway preserves upstream auth, rate limit and timeout outcomes: PASS');
+
+assert.equal((await handle(req('/api/script',{}),{...env,RATE_LIMITER:{limit:async()=>{throw Error('binding failure')}}},transport)).status,503);
+for(const path of ['/api/script','/api/source']) {
+ const malformed=new Request('https://mapper.example.test'+path,{method:'POST',headers:{'Cf-Access-Jwt-Assertion':jwt},body:'{'});
+ assert.equal((await handle(malformed,env,transport)).status,400);
+}
+console.log('Gateway returns bounded errors for malformed JSON and failed rate-limit binding: PASS');

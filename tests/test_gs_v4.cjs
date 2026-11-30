@@ -43,3 +43,9 @@ assert.equal(post(batch).body.items.length,1);
 assert.equal(post({...batch,items:[{id:'one',serverId:'SERVER_01'}]}).ok,false);
 assert.equal(post({action:'statusJob',jobId:'one',apiKey:'test-only'}).ok,true);
 console.log('Apps Script batch authorization, destination validation, duplicate input protection and statusJob alias: PASS');
+
+seed();c.stalkerChannels_=()=>{c.lmV4Control_('one','pauseJob');c.lmV4Control_('one','resumeJob');return {ok:true,channels:[{name:'Stale'}],max_page:1};};
+c.lmV4RunJob_('one',Date.now());assert.equal(rows.length,0);assert.equal(c.lmV4Read_('one').page,1);
+seed();c.PAGES_PER_RUN=1;c.stalkerChannels_=()=>({ok:true,channels:[{name:'Last page'}],max_page:1});
+c.lazyMapperBackgroundWorker();assert.equal(c.lmV4Read_('one').state,'DONE');
+console.log('Pause/resume rejects stale page; final page finishes in same worker run: PASS');

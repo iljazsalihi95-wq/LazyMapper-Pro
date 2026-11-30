@@ -101,13 +101,17 @@ export async function handle(request,env,transport=fetch) {
   if(!['GET','POST'].includes(request.method))return failure(405,'Method not allowed');
   if(url.pathname.startsWith('/api/')){
     if(!env.RATE_LIMITER)return failure(503,'Rate limiter missing');
-    if(!(await env.RATE_LIMITER.limit({key:user.sub||user.email})).success)return failure(429,'RATE LIMITED');
+    try {
+      if(!(await env.RATE_LIMITER.limit({key:user.sub||user.email})).success)return failure(429,'RATE LIMITED');
+    } catch {return failure(503,'Rate limiter unavailable');}
   }
   try{
     if(url.pathname==='/api/session')return Response.json({ok:true,email:user.email,transport:'access-session'},{headers:{'Cache-Control':'no-store'}});
     if(url.pathname==='/api/script'){
       if(request.method!=='POST')return failure(405,'POST required');
-      return await script(await readBody(request),env,transport);
+      let body;
+      try {body=await readBody(request);} catch {return failure(400,'Invalid JSON request or request too large');}
+      return await script(body,env,transport);
     }
     if(url.pathname.startsWith('/api/')){
       const p=url.pathname;
@@ -115,7 +119,8 @@ export async function handle(request,env,transport=fetch) {
       const write=request.method==='POST'&&(p==='/api/jobs'||p==='/api/source'||/^\/api\/jobs\/[A-Za-z0-9_-]+\/(pause|resume|cancel)$/.test(p));
       if(!read&&!write)return failure(404,'Unknown API route');
       if(!env.ANALYZER_TOKEN)throw Error('Analyzer configuration missing');
-      const body=write?await readBody(request,16384):null;
+      let body=null;
+      if(write){try {body=await readBody(request,16384);} catch {return failure(400,'Invalid JSON request or request too large');}}
       const r=await transport(fixedOrigin(env.ANALYZER_ORIGIN)+p,{method:request.method,headers:{Authorization:'Bearer '+env.ANALYZER_TOKEN,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(30000)});
       return new Response(r.body,{status:r.status,headers:{'Content-Type':r.headers.get('Content-Type')||'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
     }

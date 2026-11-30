@@ -1,3 +1,6 @@
+Latest status: see `../REPAIR_2026-11-30.md`; Apps Script version 15 is live.
+Cloudflare deployment still requires account sign-in.
+
 # Existing LazyMapper deployment
 
 This is the gateway for this repository's existing UI and backends. It is not a

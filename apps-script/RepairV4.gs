@@ -28,7 +28,7 @@ doPost = function(e) {
         var identity=String(x.type||'LIVE')+'|'+String(x.sourceId||x.id);
         if(seen[identity])return false;seen[identity]=true;return true;
       });
-      return LM_V4_POST_BASE_({postData:{contents:JSON.stringify(body),type:'text/plain'},parameter:{}});
+      return lmV4Lock_(function(){return LM_V4_POST_BASE_({postData:{contents:JSON.stringify(body),type:'text/plain'},parameter:{}});});
     }
     if(['startJob','jobStatus','cancelJob','pauseJob','resumeJob','jobs'].indexOf(action)>=0 || LM_V4_PRIVATE_ACTIONS_.indexOf(action)>=0) {
       auth_(body.apiKey);
@@ -115,6 +115,7 @@ function lmV4Control_(id,action) {
       if(['DONE','CANCELLED'].indexOf(job.state)>=0) return publicJob_(job);
       job.state='CANCELLED';job.portal='';job.mac='';job.message='Job u anulua';
     }
+    job.revision=Number(job.revision||0)+1;
     saveJob_(job);writeStatus_(job);return publicJob_(job);
   });
   if(action==='resumeJob') scheduleWorker_();
@@ -164,7 +165,7 @@ function lmV4RunJob_(id,started) {
     if(!Array.isArray(input)) throw Error('Provider data invalid');
     var committed=lmV4Lock_(function(){
       var current=lmV4Read_(id);
-      if(current.state!=='RUNNING') return false; // Pause/Cancel wins during network I/O.
+      if(current.state!=='RUNNING'||Number(current.revision||0)!==Number(job.revision||0)) return false; // Pause/Cancel wins during network I/O.
       var items=input.map(function(x,index){
         if(mt==='LIVE') return channelItem_(current,genre,x,index);
         var cc=LM_COUNTRY_FROM_GENRE_FINAL_(genre);
@@ -180,6 +181,8 @@ function lmV4RunJob_(id,started) {
     });
     if(!committed) return;
     pages++;
+    var latest=lmV4Read_(id);
+    if(latest.genreIndex>=latest.genres.length){lmV4Finish_(id);return;}
   }
 }
 function lmV4Finish_(id) {
